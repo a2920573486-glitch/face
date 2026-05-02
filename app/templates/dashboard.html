@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}实时签到控制台{% endblock %}
+{% block content %}
+<section class="hero-panel">
+  <div>
+    <p class="eyebrow">real-time recognition hub</p>
+    <h2>学校签到 · 实时摄像头控制台</h2>
+    <p class="hero-copy">签到验证已改成更轻量的方式：识别到本人后，只要正视镜头并稳定停留片刻，就会自动完成签到；识别到陌生人时也会自动抓拍，方便你稍后补录。</p>
+  </div>
+  <div class="hero-actions">
+    <button class="primary-btn" data-action="import-photos">1. 导入 photos 人员</button>
+    <button class="ghost-btn" data-action="build-registry">2. 生成人脸特征库</button>
+    <button class="ghost-btn" data-action="start-camera">3. 启动摄像头签到</button>
+    <button class="ghost-btn" data-action="export-attendance">导出 Excel</button>
+  </div>
+</section>
+
+<section class="panel registry-panel" id="registry-panel" data-state="idle">
+  <div class="panel-head">
+    <span>face registry status</span>
+    <span class="tag" id="registry-status-tag">待检查</span>
+  </div>
+  <div class="registry-panel-body">
+    <div>
+      <strong id="registry-status-title">正在检查特征库状态</strong>
+      <p id="registry-status-detail">系统会对比“库中人数”和“已建特征”，帮助你判断是否已经生成完成。</p>
+    </div>
+    <div class="registry-panel-actions">
+      <button class="ghost-btn" data-action="build-registry">重新生成人脸特征库</button>
+      <a class="ghost-btn link-btn" href="/persons">查看人员库</a>
+    </div>
+  </div>
+</section>
+
+<section class="filter-panel panel">
+  <div class="panel-head">
+    <span>attendance filters</span>
+    <span class="tag" id="roster-date-label">今日</span>
+  </div>
+  <div class="filter-row">
+    <label>
+      <span>日期</span>
+      <input type="date" id="roster-date" />
+    </label>
+    <label>
+      <span>班级</span>
+      <select id="roster-class">
+        <option value="全部班级">全部班级</option>
+        {% for class_name in stats.classes %}
+        <option value="{{ class_name }}">{{ class_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="filter-actions">
+      <button class="ghost-btn" data-action="apply-roster-filter">应用筛选</button>
+      <button class="ghost-btn" data-action="reset-roster-filter">重置</button>
+    </div>
+  </div>
+</section>
+
+<section class="stats-grid stats-grid-status">
+  <article class="status-card network-status-card" id="network-status-card" data-state="online">
+    <p>网络状态</p>
+    <strong id="network-status-text">在线</strong>
+    <small id="network-status-detail">服务连接正常，可实时提交签到</small>
+  </article>
+  <article class="status-card camera-status-card" id="camera-health-card" data-state="idle">
+    <p>摄像头状态</p>
+    <strong id="camera-status-text">{{ stats.camera_status }}</strong>
+    <small id="camera-status-detail">点击“启动摄像头”后开始识别</small>
+  </article>
+  <article class="status-card pause-status-card" id="pause-status-card" data-state="ready">
+    <p>识别节奏</p>
+    <strong id="recognition-pause-text">实时识别中</strong>
+    <small id="recognition-pause-detail">签到成功后会自动暂停 3 秒</small>
+  </article>
+</section>
+
+<section class="content-grid">
+  <article class="camera-card panel">
+    <div class="panel-head">
+      <span>webcam attendance</span>
+      <span class="tag" id="camera-mode-tag">idle</span>
+    </div>
+    <div class="camera-stage webcam-stage">
+      <video id="webcam-video" autoplay playsinline muted></video>
+      <canvas id="webcam-canvas" hidden></canvas>
+      <div class="scan-frame"></div>
+      <div class="camera-overlay" id="camera-overlay">
+        <p>点击“启动摄像头签到”以授权浏览器访问摄像头</p>
+        <small>识别成功后，会显示准备签到倒计时；识别为陌生人时会自动抓拍保存，按 <kbd>K</kbd> 可直接拍当前画面并立刻填写资料入库</small>
+      </div>
+      <div class="success-overlay" id="success-overlay" hidden>
+        <p class="success-kicker" id="success-kicker">签到提醒</p>
+        <h3 id="success-name">张三</h3>
+        <p class="success-message" id="success-message">签到成功</p>
+      </div>
+      <div class="quick-enroll-modal" id="quick-enroll-modal" hidden>
+        <div class="quick-enroll-card">
+          <div class="panel-head quick-enroll-head">
+            <span>quick unknown enroll</span>
+            <button class="ghost-btn" type="button" data-action="close-quick-enroll">关闭</button>
+          </div>
+          <div class="quick-enroll-body">
+            <img id="quick-enroll-preview" alt="陌生人快捷抓拍预览" />
+            <div class="quick-enroll-form">
+              <p class="manual-entry-result">识别到陌生人时，按 <kbd>K</kbd> 可直接抓拍当前画面，然后立刻填写资料入库。</p>
+              <input type="text" id="quick-enroll-student-id" placeholder="学号" />
+              <input type="text" id="quick-enroll-name" placeholder="姓名" />
+              <input type="text" id="quick-enroll-class-name" placeholder="班级" value="默认班级" />
+              <div class="guidance-actions">
+                <button class="primary-btn" type="button" data-action="submit-quick-enroll">拍照并直接入库</button>
+                <button class="ghost-btn" type="button" data-action="close-quick-enroll">取消</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="camera-actions">
+      <button class="primary-btn" data-action="start-camera">启动摄像头</button>
+      <button class="ghost-btn" data-action="stop-camera">停止摄像头</button>
+      <button class="ghost-btn" data-action="quick-capture-unknown">陌生人快捷拍照入库</button>
+      <button class="ghost-btn" data-action="recognize-image">图片识别测试</button>
+      <input type="file" id="recognition-file" accept="image/*" />
+    </div>
+  </article>
+
+  <article class="side-stack">
+    <div class="panel result-panel">
+      <div class="panel-head">
+        <span>latest sign-in</span>
+        <span class="status-live">LIVE</span>
+      </div>
+      <div class="identity-card" id="recognition-result-card">
+        <p class="identity-label">当前状态</p>
+        <h3>等待摄像头启动</h3>
+        <ul>
+          <li>姓名：--</li>
+          <li>学号：--</li>
+          <li>相似度：--</li>
+          <li>签到结果：--</li>
+        </ul>
+        <div class="inline-unknown-action" id="inline-unknown-action" hidden>
+          <p>当前识别为陌生人，可以直接拍当前画面并录入系统。</p>
+          <div class="guidance-actions">
+            <button class="primary-btn" type="button" data-action="quick-capture-unknown">立即录入这个陌生人</button>
+            <small>也可以按 <kbd>K</kbd> 快捷抓拍</small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="panel quick-panel">
+      <div class="panel-head">
+        <span>easy verification</span>
+      </div>
+      <div class="liveness-card">
+        <p id="liveness-instruction">等待识别到人脸后开始轻量验证</p>
+        <div class="liveness-progress">
+          <span class="step" id="step-left">正视镜头</span>
+          <span class="step" id="step-right">稳定停留</span>
+          <span class="step" id="step-pass">完成签到</span>
+        </div>
+        <div class="confirm-row">
+          <span class="countdown-pill" id="countdown-pill">准备中</span>
+          <button class="primary-btn manual-confirm-btn" id="manual-confirm-btn" data-action="manual-confirm-attendance" disabled>确认签到（--）</button>
+        </div>
+      </div>
+      <div class="manual-entry-card">
+        <div class="manual-entry-head">
+          <span>手动补签到</span>
+          <small>识别不稳定时可输入学号或姓名补签</small>
+        </div>
+        <div class="manual-entry-row">
+          <input type="text" id="manual-attendance-keyword" placeholder="输入学号或姓名" autocomplete="off" />
+          <button class="primary-btn" data-action="manual-attendance">补签到</button>
+        </div>
+        <div class="manual-candidate-list" id="manual-candidate-list"></div>
+        <p class="manual-entry-result" id="manual-attendance-result">等待手动补签到</p>
+      </div>
+      <div class="panel guidance-card">
+        <div class="panel-head">
+          <span>陌生人 / 新人员处理</span>
+        </div>
+        <ul class="guidance-list">
+          <li>如果识别为陌生人，系统会自动抓拍保存到导入页</li>
+          <li>想添加新人：可把照片放到 `photos`，也可直接在导入页拍照上传</li>
+          <li>导入页支持直接选用陌生人抓拍，补完信息后再正式入库</li>
+          <li>网页直传和抓拍转录入都会自动生成特征，可立即参与签到</li>
+        </ul>
+        <div class="guidance-actions">
+          <a class="ghost-btn link-btn" href="/import-center">去处理陌生人 / 拍照上传</a>
+          <a class="ghost-btn link-btn" href="/persons">去查看人员库</a>
+        </div>
+      </div>
+      <ol>
+        <li>先识别人脸，不立即签到</li>
+        <li>识别到后请正视镜头，不用左右转头</li>
+        <li>界面会显示“准备签到”倒计时，也可以手动点确认签到</li>
+        <li>识别到陌生人时系统会自动抓拍，之后可去导入页补录</li>
+      </ol>
+    </div>
+  </article>
+</section>
+
+<section class="roster-grid">
+  <article class="panel table-panel">
+    <div class="panel-head">
+      <span>signed roster</span>
+      <span class="tag" id="signed-count-tag">0 人</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>学号</th>
+            <th>姓名</th>
+            <th>班级</th>
+            <th>签到时间</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody id="signed-roster-body">
+          <tr><td colspan="5" class="empty-state">正在加载签到名单...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="panel table-panel">
+    <div class="panel-head">
+      <span>unsigned roster</span>
+      <span class="tag" id="unsigned-count-tag">0 人</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>学号</th>
+            <th>姓名</th>
+            <th>班级</th>
+          </tr>
+        </thead>
+        <tbody id="unsigned-roster-body">
+          <tr><td colspan="3" class="empty-state">正在加载未签到名单...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}人员管理{% endblock %}
+{% block content %}
+<section class="hero-panel slim">
+  <div>
+    <p class="eyebrow">person registry</p>
+    <h2>人员管理</h2>
+    <p class="hero-copy">现在支持直接在表格里修改班级，改完立即保存，方便后续按班级筛选签到和导出。</p>
+  </div>
+</section>
+
+<section class="panel table-panel">
+  <div class="panel-head">
+    <span>registered persons</span>
+    <span class="tag">{{ persons|length }} records</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>学号</th>
+          <th>姓名</th>
+          <th>班级</th>
+          <th>来源</th>
+          <th>照片路径</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for person in persons %}
+        <tr>
+          <td>{{ person.id }}</td>
+          <td>{{ person.student_id }}</td>
+          <td>{{ person.name }}</td>
+          <td>
+            <div class="inline-edit-row" data-person-id="{{ person.id }}">
+              <input type="text" class="person-class-input" value="{{ person.class_name or '默认班级' }}" />
+            </div>
+          </td>
+          <td>{{ person.source_type }}</td>
+          <td class="path-cell">{{ person.photo_path }}</td>
+          <td>
+            <button class="ghost-btn" data-action="save-person-class" data-person-id="{{ person.id }}">保存班级</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="empty-state">还没有人员数据，先点击“从 photos 建库”。</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}识别日志{% endblock %}
+{% block content %}
+<section class="hero-panel slim">
+  <div>
+    <p class="eyebrow">recognition logs</p>
+    <h2>签到与识别日志</h2>
+    <p class="hero-copy">记录识别结果、陌生人事件、后续活体校验结果和抓拍文件路径。</p>
+  </div>
+</section>
+
+<section class="panel table-panel">
+  <div class="panel-head">
+    <span>latest logs</span>
+    <span class="tag">recent 100</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>姓名</th>
+          <th>学号</th>
+          <th>状态</th>
+          <th>相似度</th>
+          <th>活体</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td>{{ log.name }}</td>
+          <td>{{ log.student_id or '--' }}</td>
+          <td><span class="badge badge-{{ log.status }}">{{ log.status }}</span></td>
+          <td>{{ '%.3f'|format(log.similarity) if log.similarity is not none else '--' }}</td>
+          <td>{{ '通过' if log.liveness_passed else '未启用/失败' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="empty-state">暂无识别日志。</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

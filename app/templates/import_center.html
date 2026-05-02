@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}导入中心{% endblock %}
+{% block content %}
+<section class="hero-panel slim">
+  <div>
+    <p class="eyebrow">import & unknown center</p>
+    <h2>批量导入与陌生人处理</h2>
+    <p class="hero-copy">现在支持三种方式：`photos` 目录建库、识别到陌生人后自动抓拍稍后再转录入、以及直接点按钮拍照填写信息后马上上传。</p>
+  </div>
+  <div class="hero-actions">
+    <button class="primary-btn" data-action="import-photos">重新扫描 photos</button>
+  </div>
+</section>
+
+<section class="content-grid single">
+  <article class="panel quick-panel">
+    <div class="panel-head">
+      <span>direct photo onboarding</span>
+    </div>
+    <form class="upload-person-form" id="upload-person-form">
+      <input type="hidden" name="unknown_id" id="upload-unknown-id" />
+      <div class="upload-grid">
+        <input type="text" name="student_id" placeholder="学号" required />
+        <input type="text" name="name" placeholder="姓名" required />
+        <input type="text" name="class_name" placeholder="班级" value="默认班级" />
+        <input type="file" name="file" id="upload-person-file" accept="image/*" />
+      </div>
+      <div class="capture-workbench">
+        <div class="capture-stage">
+          <video id="upload-camera-video" autoplay playsinline muted></video>
+          <canvas id="upload-camera-canvas" hidden></canvas>
+          <div class="camera-overlay compact" id="upload-camera-overlay">
+            <p>可直接打开摄像头拍照，或下方选择陌生人抓拍 / 本地图片</p>
+          </div>
+        </div>
+        <div class="capture-side">
+          <div class="capture-preview-card" id="capture-preview-card" data-has-image="false">
+            <p class="capture-preview-label">当前待上传照片</p>
+            <img id="capture-preview-image" alt="待上传照片预览" hidden />
+            <p class="capture-preview-empty" id="capture-preview-empty">还没有选择照片</p>
+            <small id="capture-preview-note">你可以直接拍照，也可以选择陌生人抓拍记录进行转录入。</small>
+          </div>
+          <div class="guidance-actions">
+            <button class="ghost-btn" type="button" data-action="start-upload-camera">打开拍照摄像头</button>
+            <button class="ghost-btn" type="button" data-action="stop-upload-camera">关闭摄像头</button>
+            <button class="primary-btn" type="button" data-action="capture-upload-photo">拍照作为上传图</button>
+            <button class="ghost-btn" type="button" data-action="clear-upload-photo">清空当前照片</button>
+          </div>
+        </div>
+      </div>
+      <div class="guidance-actions">
+        <button class="primary-btn" data-action="upload-person" type="submit">填写信息并上传入库</button>
+      </div>
+      <p class="manual-entry-result" id="upload-person-result">支持：本地上传、点击按钮拍照上传、或先用陌生人抓拍稍后再补信息入库。</p>
+      <p class="manual-entry-result">首页识别到陌生人后，也可以直接按 <kbd>K</kbd> 快速抓拍当前画面，然后立刻填写资料入库。</p>
+    </form>
+  </article>
+
+  <article class="panel quick-panel">
+    <div class="panel-head">
+      <span>batch import flow</span>
+    </div>
+    <ol>
+      <li>`photos` 目录仍然支持直接放图片后批量导入</li>
+      <li>实时识别到陌生人时，系统会自动抓拍保存到下方列表</li>
+      <li>你可以稍后回来选中抓拍，补学号、姓名、班级再导入</li>
+      <li>也可以直接打开摄像头拍一张新照片，填好信息立刻入库</li>
+    </ol>
+  </article>
+
+  <article class="panel quick-panel">
+    <div class="panel-head">
+      <span>batch select import</span>
+    </div>
+    <div class="batch-import-grid">
+      <input type="text" id="batch-student-id-prefix" placeholder="学号前缀，如 2026" />
+      <input type="text" id="batch-name-prefix" placeholder="姓名前缀，如 新人" value="新人" />
+      <input type="text" id="batch-class-name" placeholder="班级" value="默认班级" />
+      <button class="ghost-btn" data-action="build-batch-review">生成批量导入草稿</button>
+    </div>
+    <p class="manual-entry-result" id="batch-convert-result">先勾选下方陌生人，再生成草稿；你可以逐条修改学号、姓名、班级后再正式导入。</p>
+  </article>
+
+  <article class="panel table-panel batch-review-panel" id="batch-review-panel" hidden>
+    <div class="panel-head">
+      <span>batch review editor</span>
+      <span class="tag" id="batch-review-count">0 selected</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>陌生人ID</th>
+            <th>预览</th>
+            <th>学号</th>
+            <th>姓名</th>
+            <th>班级</th>
+          </tr>
+        </thead>
+        <tbody id="batch-review-body"></tbody>
+      </table>
+    </div>
+    <div class="guidance-actions review-actions">
+      <button class="primary-btn" data-action="batch-convert-unknown">确认导入草稿中的人员</button>
+      <button class="ghost-btn" data-action="clear-batch-review">清空草稿</button>
+    </div>
+  </article>
+
+  <article class="panel table-panel">
+    <div class="panel-head">
+      <span>unknown captures</span>
+      <span class="tag">{{ unknown_faces|length }} items</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>
+              <label class="table-check-all">
+                <input type="checkbox" id="unknown-select-all" /> 全选
+              </label>
+            </th>
+            <th>ID</th>
+            <th>预览</th>
+            <th>抓拍路径</th>
+            <th>备注</th>
+            <th>状态</th>
+            <th>快速转录入</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in unknown_faces %}
+          <tr>
+            <td>
+              {% if item.converted_to_person %}
+              <span class="badge badge-signed">已导入</span>
+              {% else %}
+              <input
+                type="checkbox"
+                class="unknown-select"
+                data-unknown-id="{{ item.id }}"
+                data-snapshot-path="{{ item.snapshot_path }}"
+              />
+              {% endif %}
+            </td>
+            <td>{{ item.id }}</td>
+            <td>
+              {% if item.snapshot_url %}
+              <img class="unknown-thumb" src="{{ item.snapshot_url }}" alt="陌生人抓拍 {{ item.id }}" />
+              {% else %}
+              <span class="path-cell">无预览</span>
+              {% endif %}
+            </td>
+            <td class="path-cell">{{ item.snapshot_path }}</td>
+            <td>{{ item.note or '--' }}</td>
+            <td>{{ '已转录入' if item.converted_to_person else '待处理' }}</td>
+            <td>
+              {% if item.converted_to_person %}
+              <span class="badge badge-signed">已完成</span>
+              {% else %}
+              <div class="convert-form" data-unknown-id="{{ item.id }}" data-snapshot-url="{{ item.snapshot_url or '' }}">
+                <input type="text" placeholder="学号" class="convert-student-id" />
+                <input type="text" placeholder="姓名" class="convert-name" />
+                <input type="text" placeholder="班级" class="convert-class" value="默认班级" />
+                <button class="ghost-btn" type="button" data-action="use-unknown-for-upload">带入上方表单</button>
+                <button class="ghost-btn" type="button" data-action="convert-unknown">只导入这一条</button>
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="7" class="empty-state">暂时没有陌生人记录。</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+{% endblock %}
